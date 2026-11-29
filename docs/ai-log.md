@@ -3,6 +3,23 @@
 Every time you give an AI tool a significant prompt, add an entry. Three lines each.
 "Nothing was wrong" is allowed, but it is rarely true. Your instructor will read this.
 
+## Build 1
+
+### Prompt 1: set up the project and get Node working
+- **What I asked:** How to clone the repo, get it onto my own GitHub, and install Node.js in VS Code.
+- **What came back:** Clone and fork commands, and a check of my machine. Node isn't installed "in" VS Code; I already had Node v20 through nvm-windows, which is below the 22.13 the course needs.
+- **What was wrong (or "nothing"):** `gh repo fork` timed out the first time (a network blip, not the command). `nvm use` needed an admin PowerShell window, not the VS Code terminal. Switched to Node 24.18.0.
+
+### Prompt 2: a waitlist queue built as a linked list
+- **What I asked:** Help writing the first-in-first-out waitlist myself, one piece at a time.
+- **What came back:** A `Node` class and a `Queue` class with `enqueue`, `dequeue`, `peek`, `isEmpty` and `toArray`, which I typed into `src/queue.js` and tested with A, B, C.
+- **What was wrong (or "nothing"):** Nothing in the code, but my edits kept landing in the wrong place: I removed the `**` from README.md instead of package.json, and had to `git restore` it. Lesson: check the tab name before editing. The instructor's version (`src/domain/waitlistQueue.js`) is what this branch uses; mine is kept on the `build-1-own-queue` branch.
+
+### Prompt 3: run and read the instructor's Build 1
+- **What I asked:** Follow the Build 1 "run it" steps: sync my fork with the course repo, run the demo and the benchmark.
+- **What came back:** `npm run demo` showed Ada booking 2 of 3, Bayo refused with `SOLD_OUT`, Chidi and Dayo on the waitlist, and Chidi next after Ada cancels. `npm run benchmark` at 100,000 bookings: `Array.find` 261.90 ms, `Map.get` 0.27 ms for 500 lookups.
+- **What was wrong (or "nothing"):** Nothing. Doubling `BOOKINGS` to 200,000 answered the question in the script: `Array.find` grew to 561.35 ms (O(n), it scans the list), `Map.get` stayed flat at 0.29 ms (O(1), it jumps straight to the key).
+
 ## Build 2
 
 ### Prompt 1: Build 2 prompt (docs/build-2.md)
