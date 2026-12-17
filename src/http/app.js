@@ -5,6 +5,7 @@ import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
 import { Router } from './router.js';
+import { setSecurityHeaders } from './securityHeaders.js';
 
 const DEFAULT_PUBLIC_DIRECTORY = fileURLToPath(new URL('../../public/', import.meta.url));
 const CONTENT_TYPES = {
@@ -42,6 +43,12 @@ const STATUS_BY_CODE = {
   NOT_SOLD_OUT: 409,
   ALREADY_ON_WAITLIST: 409,
   OFFER_EXPIRED: 409,
+  // Build 9: check-in and rate limiting
+  INVALID_TICKET: 400,
+  WRONG_EVENT: 409,
+  TICKET_NOT_VALID: 409,
+  ALREADY_CHECKED_IN: 409,
+  RATE_LIMITED: 429,
   REFUND_FAILED: 502,
 };
 
@@ -50,6 +57,7 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
+// Every error has exactly this shape, whatever went wrong.
 function sendError(response, status, code, message) {
   sendJson(response, status, { error: { code, message } });
 }
@@ -136,6 +144,7 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
   return createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://localhost');
+      setSecurityHeaders(response, url.pathname);
       const route = router.match(request.method ?? 'GET', url.pathname);
       const body = await readJsonBody(request);
 
@@ -156,6 +165,9 @@ export function createAppServer({ router = new Router(), publicDirectory = DEFAU
         return;
       }
       if (error instanceof DomainError) {
+        if (error.code === 'RATE_LIMITED' && error.details?.retryAfterSeconds) {
+          response.setHeader('retry-after', String(error.details.retryAfterSeconds));
+        }
         sendError(response, STATUS_BY_CODE[error.code] ?? 400, error.code, error.message);
         return;
       }

@@ -53,6 +53,7 @@ export const openApiDocument = {
     { name: 'Events', description: 'Organizers create and publish events. Anyone can search published ones.' },
     { name: 'Bookings', description: 'Attendees book, pay and cancel. Only the person who made a booking can see or change it.' },
     { name: 'Waitlist', description: 'Join the line for a sold-out tier. A freed seat is offered to the first person, and held for them for a limited time.' },
+    { name: 'Check-in', description: 'Staff scan the signed QR code on a paid ticket at the door. Each ticket gets in once.' },
     { name: 'System' },
   ],
   paths: {
@@ -91,6 +92,7 @@ export const openApiDocument = {
         responses: {
           200: { description: 'The user and a signed token.', ...json(ref('AuthResult')) },
           401: errorResponse('Wrong email or password.', ['INVALID_CREDENTIALS']),
+          429: errorResponse('Too many login attempts from this address. Wait for the time in the `Retry-After` header.', ['RATE_LIMITED']),
         },
       },
     },
@@ -405,6 +407,28 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/checkin': {
+      post: {
+        tags: ['Check-in'],
+        summary: 'Scan a ticket at the door',
+        description: [
+          'Staff only. Send the event you are scanning for and the text read from the QR code. (S14, S15)',
+          '',
+          'A code that was edited or made up is `INVALID_TICKET`. A ticket for another event is `WRONG_EVENT`. A cancelled, refunded or unpaid booking is `TICKET_NOT_VALID`. A ticket already scanned is `ALREADY_CHECKED_IN`, and the message says when it was first scanned. If two staff scan the same ticket at the same moment, exactly one is admitted.',
+        ].join('\n'),
+        operationId: 'checkIn',
+        security: asUser,
+        requestBody: { required: true, ...json(ref('CheckinRequest')) },
+        responses: {
+          200: { description: 'Admitted. The booking is now `checked_in`.', ...json(ref('CheckinResult')) },
+          400: errorResponse('The input is missing, or the code is not a genuine ticket.', ['VALIDATION', 'INVALID_JSON', 'INVALID_TICKET']),
+          401: errors.unauthenticated,
+          403: errors.forbidden,
+          409: errorResponse('The ticket cannot be used here or now.', ['WRONG_EVENT', 'TICKET_NOT_VALID', 'ALREADY_CHECKED_IN']),
+          429: errorResponse('Too many scans from this address. Wait for the time in the `Retry-After` header.', ['RATE_LIMITED']),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -549,6 +573,30 @@ export const openApiDocument = {
           paidAt: { type: 'string', format: 'date-time' },
           cancelledAt: { type: 'string', format: 'date-time' },
           refundCents: { type: 'integer', description: 'Money given back when a paid booking was cancelled.' },
+          checkedInAt: { type: 'string', format: 'date-time', description: 'When staff first scanned the ticket.' },
+          ticketCode: {
+            type: 'string',
+            description: 'In `GET /api/bookings` for a paid or checked-in booking: the signed code to show as a QR image. It holds only the reference and when it was issued.',
+          },
+        },
+      },
+      CheckinRequest: {
+        type: 'object',
+        required: ['eventId', 'code'],
+        properties: {
+          eventId: { type: 'string', description: 'The event staff are scanning for.' },
+          code: { type: 'string', description: 'The text read from the QR code.', example: 'v1.eyJyZWYiOiJBNFdNTUJCVCIsImlhdCI6MTc2NTAwMDAwMH0.signature' },
+        },
+      },
+      CheckinResult: {
+        type: 'object',
+        properties: {
+          admitted: { const: true },
+          reference: { type: 'string' },
+          quantity: { type: 'integer', description: 'How many people this ticket admits.' },
+          tierName: { type: 'string' },
+          checkedInAt: { type: 'string', format: 'date-time' },
+          checkedInBy: { type: 'string', description: 'The staff user id.' },
         },
       },
       RefundPreview: {

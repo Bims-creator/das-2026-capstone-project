@@ -148,7 +148,10 @@ src/domain/        plain rules: no I/O, no HTTP
 src/services/      business rules for the API, using domain rules and a repository
 src/db/           SQLite schema (constraints) and the connection
 src/repositories/  data access only: SQLite for the server, in memory for comparison
-src/lib/           outside services, such as the mock payment gateway
+src/lib/           outside services (mock payments), signing (login and ticket codes), rate limits, the clock
+src/jobs/          housekeeping the server runs on a timer: expired holds and offers
+event-ui/          the React website (run it with npm run dev)
+.github/workflows/ CI: npm test on every push and pull request
 src/http/          router, routes and the HTTP server: translation only
 scripts/           things you run by hand
 docs/              milestones, user stories and API examples
@@ -177,3 +180,37 @@ npm run oversell   # 50 people try to book the last seat at the same moment
 `npm run oversell` runs the race twice. The Build 4 way (read the tier, check in JavaScript, then save) lets all 50 bookings through. The Build 5 way takes the seats with one atomic statement, `UPDATE ticket_tiers SET sold = sold + ? WHERE id = ? AND sold + ? <= capacity`, and only the request that changed a row gets the seat: 1 succeeds, 49 get `SOLD_OUT`. `test/oversell.test.js` proves it, and fails if the fix is removed.
 
 The server's database lives in `data/ticketing.db` (set `DATABASE_PATH` to use another file). Delete the `data/` folder to start again. The schema, with its PRIMARY KEY, FOREIGN KEY, UNIQUE and CHECK constraints, is in `src/db/schema.sql`.
+
+## Build 8: refunds, waitlist and expiry
+
+Cancelling a paid booking refunds 100% at 7 days or more before the event, 50% at 2 days or more, and nothing after that, and the seats are released once. A sold-out tier has a waitlist: when seats free up, the first person in line is offered them and they are held for 15 minutes. Unpaid bookings let go of their seats after 10 minutes. The server runs that housekeeping every 30 seconds; the tests call it directly with a clock they control.
+
+## Build 9: the whole app, demo-ready
+
+**1. Secrets.** Copy `.env.example` to `.env` and fill in two different random secrets (the file shows how to make them). `.env` is in `.gitignore`.
+
+**2. Start the API and the website** in two terminals:
+
+```bash
+npm run seed
+npm start
+```
+
+```bash
+cd event-ui
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The seed adds three demo accounts: `organizer@demo.test`, `attendee@demo.test` and `staff@demo.test` (the password is in `scripts/seed.js`).
+
+**3. The door story.** The organizer publishes an event. The attendee books, pays with the test card and sees a QR code under **My tickets**. Staff open **Check-in**, find the event, and scan the QR code (on a browser with a built-in QR reader) or paste the code. The first scan says **Admit**. A second scan of the same ticket says **Already used** and when it was first scanned.
+
+What protects the door:
+
+- The QR code is signed with HMAC-SHA256 and its own secret (`src/lib/ticketToken.js`), so an edited or made-up code is refused. It holds only the booking reference, never a name or an email.
+- Check-in is one atomic `UPDATE bookings SET status = 'checked_in' ... WHERE reference = ? AND status = 'paid'`. When two staff scan the same ticket at the same moment, exactly one is admitted. `test/checkin.test.js` proves it, and fails if the update is replaced with a read then a write.
+- Cancelled, refunded and unpaid bookings, and tickets for another event, are turned away. Only staff accounts can scan.
+- Every response has security headers, and logins and scans are rate limited. See [docs/security-checklist.md](docs/security-checklist.md).
+
+**4. Tests on every push.** `.github/workflows/ci.yml` runs `npm test` on Node 22 and 24 and builds the React UI on every push and pull request.

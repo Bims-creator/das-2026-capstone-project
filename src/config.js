@@ -17,6 +17,20 @@ export const DATABASE_PATH = process.env.DATABASE_PATH || DEFAULT_DATABASE_PATH;
 // a restart.
 export const AUTH_SECRET = process.env.AUTH_SECRET || undefined;
 
+// Build 9 (check-in): the secret that signs the code in each ticket's QR image.
+// It must be different from AUTH_SECRET. There is no default value: if it is
+// not set, the server makes a random one when it starts, and QR codes shown
+// before a restart stop working after it.
+export const TICKET_SECRET = process.env.TICKET_SECRET || undefined;
+
+if (AUTH_SECRET && TICKET_SECRET && AUTH_SECRET === TICKET_SECRET) {
+  throw new Error('TICKET_SECRET must be different from AUTH_SECRET');
+}
+
+// Build 9: how many login and check-in attempts one IP address gets per minute.
+export const LOGIN_ATTEMPTS_PER_MINUTE = Number(process.env.LOGIN_ATTEMPTS_PER_MINUTE || 10);
+export const CHECKIN_ATTEMPTS_PER_MINUTE = Number(process.env.CHECKIN_ATTEMPTS_PER_MINUTE || 60);
+
 // Build 10: how long an unpaid booking holds its seats, how long a waitlist
 // offer holds them, and how often the maintenance job looks for expired ones.
 export const BOOKING_HOLD_MINUTES = Number(process.env.BOOKING_HOLD_MINUTES || 10);

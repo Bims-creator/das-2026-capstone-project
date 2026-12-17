@@ -56,7 +56,10 @@ describe('HTTP app', () => {
   it('serves an extensionless path as its .html page', async () => {
     const response = await fetch(`${baseUrl}/docs`);
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /createApiReference/);
+    // Build 9: the setup script is a file now, because the CSP refuses inline scripts.
+    assert.match(await response.text(), /<script src="\/js\/docs\.js">/);
+    const script = await fetch(`${baseUrl}/js/docs.js`);
+    assert.match(await script.text(), /createApiReference/);
   });
 
   it('does not serve files outside public', async () => {

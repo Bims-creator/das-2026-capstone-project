@@ -126,6 +126,14 @@ export async function acceptOffer(entryId) {
   return withHold(await request(`/api/waitlist/${encodeURIComponent(entryId)}/accept`, { method: 'POST' }));
 }
 
+// ---- staff (Build 9) ----
+
+// POST /api/checkin -> { admitted, reference, quantity, tierName, checkedInAt }
+// Errors: INVALID_TICKET, WRONG_EVENT, TICKET_NOT_VALID, ALREADY_CHECKED_IN, RATE_LIMITED
+export function checkIn(eventId, code) {
+  return request('/api/checkin', { method: 'POST', body: { eventId, code } });
+}
+
 // ---- organizer ----
 
 // GET /api/my/events -> { events: [...] }, drafts included

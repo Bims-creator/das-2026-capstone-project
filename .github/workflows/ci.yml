@@ -1,0 +1,43 @@
+# Build 9 (S16): run the tests on every push and pull request.
+# A failing test shows as a failed check on the commit and the pull request.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: npm test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22 is the oldest Node the course supports; 24 is what I develop on.
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # The API has no outside packages, so there is nothing to install.
+      - run: npm test
+
+  ui:
+    name: React UI builds
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: event-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: event-ui/package-lock.json
+      - run: npm ci
+      - run: npm run build

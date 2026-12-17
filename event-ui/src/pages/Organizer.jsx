@@ -155,15 +155,21 @@ function EventRow({ event, onChanged }) {
   );
 }
 
+// An organizer can have thousands of events (the bulk seed gives the demo
+// organizer 2,000). Drawing them all at once froze the page, so show a page at a time.
+const PAGE = 20;
+
 export default function Organizer() {
   const [events, setEvents] = useState([]);
+  const [shown, setShown] = useState(PAGE);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
 
   const refresh = useCallback(() => {
     return listMyEvents()
       .then((data) => {
-        setEvents(data.events);
+        // Newest first: the event you just created is at the top.
+        setEvents([...data.events].reverse());
         setStatus('ready');
       })
       .catch((err) => {
@@ -191,10 +197,15 @@ export default function Organizer() {
       )}
       {status === 'ready' && events.length > 0 && (
         <Stack component="ul" spacing={2} sx={{ listStyle: 'none', p: 0, m: 0 }}>
-          {events.map((event) => (
+          {events.slice(0, shown).map((event) => (
             <EventRow key={event.id} event={event} onChanged={refresh} />
           ))}
         </Stack>
+      )}
+      {status === 'ready' && events.length > shown && (
+        <Button sx={{ alignSelf: 'flex-start' }} onClick={() => setShown((n) => n + PAGE)}>
+          Show more ({events.length - shown} left)
+        </Button>
       )}
     </Stack>
   );
