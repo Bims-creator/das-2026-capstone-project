@@ -14,6 +14,7 @@ import { calculateRefund } from '../domain/refundPolicy.js';
 import { MINUTE } from '../lib/clock.js';
 import { requireActor } from './eventService.js';
 import { createSeatService } from './seatService.js';
+import { signTicket } from '../lib/ticketToken.js';
 
 function toPublicBooking(booking) {
   const { id, userId, chargeId, ...visible } = booking;
@@ -26,7 +27,15 @@ export function createBookingService({
   now = () => new Date(),
   seatService = createSeatService({ repository, now }),
   holdMinutes = 10,
+  // Build 9: signs the code in each ticket's QR image. Without it, no codes.
+  ticketSecret,
 }) {
+  // Only a paid (or already checked-in) booking gets a ticket code.
+  const ticketCodeFor = (booking) =>
+    ticketSecret && (booking.status === 'paid' || booking.status === 'checked_in')
+      ? signTicket(booking.reference, ticketSecret, { now: () => now().getTime() })
+      : undefined;
+
   async function getOwnBooking(actorId, reference) {
     const booking = await repository.findBookingByReference(String(reference).toUpperCase());
     if (!booking) throw new DomainError('NOT_FOUND', 'Booking not found');
@@ -142,8 +151,10 @@ export function createBookingService({
             repository.findEvent(booking.eventId),
             repository.findTier(booking.tierId),
           ]);
+          const ticketCode = ticketCodeFor(booking);
           return {
             ...toPublicBooking(booking),
+            ...(ticketCode ? { ticketCode } : {}),
             event: event && { title: event.title, city: event.city, venue: event.venue, startsAt: event.startsAt },
             tierName: tier?.name,
           };

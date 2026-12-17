@@ -54,7 +54,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   paid_at       TEXT,
   cancelled_at  TEXT,
   -- Build 10: the money given back when a paid booking was cancelled.
-  refund_cents  INTEGER
+  refund_cents  INTEGER,
+  -- Build 9 (check-in): when staff first scanned the ticket at the door.
+  checked_in_at TEXT
 );
 
 CREATE INDEX IF NOT EXISTS ticket_tiers_event_id ON ticket_tiers (event_id);

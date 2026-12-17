@@ -6,6 +6,7 @@
 
 import { createGuards } from './guards.js';
 import { openApiDocument } from './openapi.js';
+import { clientAddress } from '../lib/rateLimit.js';
 
 // Query strings are always text. Turn the number and flag fields into real
 // types, and let the domain rules decide whether they are valid.
@@ -24,14 +25,28 @@ function searchCriteria(query) {
   };
 }
 
-export function registerApiRoutes(router, { eventService, bookingService, waitlistService, authService, authSecret, now }) {
+export function registerApiRoutes(router, {
+  eventService,
+  bookingService,
+  waitlistService,
+  authService,
+  checkinService,
+  limiters = {},
+  authSecret,
+  now,
+}) {
   const { optionalUser, requireUser, requireRole } = createGuards({ authSecret, now });
+  // Build 9: count one try for this IP address. Throws RATE_LIMITED (429) when there are too many.
+  const limit = (name, request) => limiters[name]?.hit(clientAddress(request));
 
   router.get('/openapi.json', () => ({ status: 200, body: openApiDocument }));
 
   // --- Accounts: anyone can reach these two ---
   router.post('/api/auth/signup', async ({ body }) => ({ status: 201, body: await authService.signup(body) }));
-  router.post('/api/auth/login', async ({ body }) => ({ status: 200, body: await authService.login(body) }));
+  router.post('/api/auth/login', async ({ request, body }) => {
+    limit('login', request);
+    return { status: 200, body: await authService.login(body) };
+  });
   router.get('/api/auth/me', async ({ request }) => ({
     status: 200,
     body: await authService.me(requireUser(request).id),
@@ -124,6 +139,15 @@ export function registerApiRoutes(router, { eventService, bookingService, waitli
     status: 200,
     body: await waitlistService.accept(requireRole(request, 'attendee').id, params.id),
   }));
+
+  // --- Check-in (Build 9): staff only ---
+  // Body: { eventId, code }. The role is checked before the attempt is counted,
+  // so an attendee hammering this route gets FORBIDDEN, not a staff member's quota.
+  router.post('/api/checkin', async ({ request, body }) => {
+    const staff = requireRole(request, 'staff');
+    limit('checkin', request);
+    return { status: 200, body: await checkinService.checkIn(staff.id, body) };
+  });
 
   return router;
 }

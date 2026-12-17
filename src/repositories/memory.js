@@ -106,6 +106,14 @@ export function createMemoryRepository() {
       else booking.refundCents = refundCents;
       return true;
     },
+    // Compare-and-set again: only a booking that is still `paid` is checked in.
+    async checkInBooking(reference, checkedInAt) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.status !== 'paid') return false;
+      booking.status = 'checked_in';
+      booking.checkedInAt = checkedInAt;
+      return true;
+    },
     async listPendingBookingsBefore(isoTime) {
       return [...bookings.values()]
         .filter((booking) => booking.status === 'pending' && booking.createdAt <= isoTime)

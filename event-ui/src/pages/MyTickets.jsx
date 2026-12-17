@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { Alert, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import CancelDialog from '../components/CancelDialog.jsx';
+import TicketQr from '../components/TicketQr.jsx';
 import WaitlistOffers from '../components/WaitlistOffers.jsx';
 import { useMyBookings } from '../hooks/useMyBookings.js';
 import { useMyWaitlist } from '../hooks/useMyWaitlist.js';
@@ -55,6 +56,12 @@ export default function MyTickets() {
                 </div>
                 <Chip label={b.status} color={STATUS_COLOR[b.status] ?? 'default'} size="small" />
               </Stack>
+              {b.status === 'paid' && b.ticketCode && <TicketQr code={b.ticketCode} reference={b.reference} />}
+              {b.status === 'checked_in' && b.checkedInAt && (
+                <Typography variant="body2" sx={{ mt: 1 }}>
+                  Checked in at {formatDate(b.checkedInAt)}
+                </Typography>
+              )}
               {b.refundCents > 0 && (
                 <Typography variant="body2" sx={{ mt: 1 }}>
                   Refunded {formatMoney(b.refundCents)}

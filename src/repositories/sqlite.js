@@ -59,6 +59,7 @@ const toBooking = (row) =>
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
     refundCents: row.refund_cents,
+    checkedInAt: row.checked_in_at,
   });
 
 const toEntry = (row) =>
@@ -130,6 +131,13 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     transitionBooking: db.prepare(
       `UPDATE bookings SET status = ?, cancelled_at = ?, refund_cents = ?
        WHERE reference = ? AND status = ?`,
+    ),
+    // CHECK-IN (S15). One statement checks that the booking is still `paid` and
+    // marks it `checked_in`. If two staff scan the same ticket at the same
+    // moment, the first UPDATE changes the row and the second finds the status
+    // is no longer `paid`, so it changes nothing. Exactly one person gets in.
+    checkInBooking: db.prepare(
+      "UPDATE bookings SET status = 'checked_in', checked_in_at = ? WHERE reference = ? AND status = 'paid'",
     ),
     listPendingBookingsBefore: db.prepare(
       "SELECT * FROM bookings WHERE status = 'pending' AND created_at <= ? ORDER BY created_at, rowid",
@@ -263,6 +271,10 @@ export function createSqliteRepository({ path, db = openDatabase(path) } = {}) {
     // true if THIS call moved the booking from `from` to `status`.
     async transitionBooking(reference, from, { status, cancelledAt = null, refundCents = null }) {
       return sql.transitionBooking.run(status, cancelledAt, refundCents, reference, from).changes === 1;
+    },
+    // true if THIS call checked the booking in.
+    async checkInBooking(reference, checkedInAt) {
+      return sql.checkInBooking.run(checkedInAt, reference).changes === 1;
     },
     async listPendingBookingsBefore(isoTime) {
       return sql.listPendingBookingsBefore.all(isoTime).map(toBooking);
