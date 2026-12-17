@@ -22,15 +22,13 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 
 ## Build 2
 
-### Prompt 1: Build 2 prompt (docs/build-2.md)
-- **What I asked:**
-- **What came back:**
+### Prompt 1: review the search, sort and test code against the Build 2 spec
+- **What I asked:** Claude Code to check the Build 2 code that came into my fork from the course repo (`src/domain/eventSearch.js`, `src/domain/sorting.js` and their tests) against the "Done when" list in `docs/build-2.md`. I did not write a Build 2 prompt of my own: this code arrived when I synced my fork with the course repo, so this entry is a review, not a build.
+- **What came back:** A hand-written merge sort that returns a new array and takes from the left on ties (`<= 0`), which is what makes it stable. Search, filter and sort are pure functions, so the original list never changes. Every sort has a tie-breaker (title, then id), so the order is the same every time. `npm test` passes.
 - **What was wrong (or "nothing"):**
-
-### Prompt 2:
-- **What I asked:**
-- **What came back:**
-- **What was wrong (or "nothing"):**
+  1. The date sort compares `startsAt` as text. That only works if every date is in the same format and time zone, so we tested it: an event at `10:00+01:00` and one at `09:30Z`. It sorted them correctly, because `requireDate` stores every date as UTC (`...Z`) before saving. So it is safe, but only because of that one line.
+  2. Search does not leave out events that have already happened. With no `from` date, the home page's "Upcoming events" lists events from early December after they are over.
+  3. One "Done when" item is not met yet: S04 (publish and unpublish) has no acceptance criteria in `docs/build-2.md`. Those are mine to write.
 
 ## Build 3
 
@@ -61,6 +59,23 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+
+## Build 6
+
+### Prompt 1: check the mock-data website in the browser
+- **What I asked:** Claude Code to check the Build 6 website (`public/`, running on `mockData.js`) against the "Done when" list in `docs/build-6.md`, in the browser. As with Build 2, this code came from the course repo, so this is a review.
+- **What came back:** Browsing, filtering and booking work. "Sold Out Live Concert" shows a "Sold out" badge, and both its quantity box and its button are disabled. On "Lagos Comedy Night" I booked 1 ticket and paid with the declined test card: it said "Your card was declined. You can try again.", the Pay button stayed enabled, and paying again with the working card gave "You are booked", reference `BK-0001`.
+- **What was wrong (or "nothing"):** Nothing against the Build 6 list. But `public/js/api.js` says Build 7 would switch it to the real API, and it never was: the course moved to the React app in `event-ui/` instead. So `http://localhost:3000/` still shows five fake events that have nothing to do with the database. That could confuse anyone at the demo who opens the wrong address; the real website is `http://localhost:5173`.
+
+## Build 7
+
+### Prompt 1: check logins, roles and privacy
+- **What I asked:** Claude Code to check the Build 7 code (`src/lib/token.js`, `src/lib/password.js`, `src/http/guards.js`, `src/services/authService.js`, the React login page and `test/auth.test.js`) against `docs/build-7.md`. Again, code from the course repo, reviewed rather than written.
+- **What came back:** All three "Done when" items are covered. In the browser I logged in as the demo organizer, attendee and staff, and the attendee booked and paid. `test/auth.test.js` has login, bad-token (edited, wrong secret, `alg: none`, expired) and wrong-role tests, plus "one organizer cannot edit another organizer's event" and "one attendee cannot read another attendee's booking". Passwords are salted scrypt hashes, and a wrong email and a wrong password give the same error.
+- **What was wrong (or "nothing"):**
+  1. **Anyone can sign up as staff.** The signup page has a role choice, and the API accepts `"role": "staff"` from anyone. Since Build 9, staff can check people in at the door, so a stranger could make a staff account and admit people. Staff (and probably organizer) accounts should be created by someone trusted, not chosen on a public form. I have not fixed this yet.
+  2. The organizer screen froze the browser with the seed data (2,004 events drawn at once). Fixed in Build 9 by showing 20 at a time.
+  3. The login token is kept in `localStorage`, where a script injected into the page could read it. The Build 9 Content-Security-Policy makes that much harder; an `HttpOnly` cookie would be safer. Written down in `docs/security-checklist.md`.
 
 ## Build 8
 
