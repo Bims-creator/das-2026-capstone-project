@@ -61,3 +61,11 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **Why a lock variable or a second check does not work:** A second check reads the same stale number, because every request can read before any of them writes; checking twice only makes the gap smaller, not gone. A lock variable lives in one Node process, so a second server process (or a script writing to the same database) never sees it, and a forgotten unlock after an error blocks every later booking.
 - **What was wrong (or "nothing"):** If saving the booking failed after the seat was taken, the seat stayed taken forever; added a `releaseSeats` in a `catch`. I checked that the test fails without the fix by putting the Build 4 lines back: all 4 oversell tests failed, then passed again with the fix. Known gap for Build 8: two cancel requests at the same moment could both pass the status check (refunds must release seats exactly once).
 
+
+## Build 8
+
+### Prompt 1: bring in refunds, waitlist offers and expiry
+- **What I asked:** Claude Code to finish the project so I could submit it. For Build 8 it merged the instructor's refunds and waitlist branch (`upstream/build-10`, which is milestone Build 8 under the course's newer numbering) into my `build-8` branch instead of writing a second version.
+- **What came back:** `src/domain/refundPolicy.js`, `src/lib/clock.js`, `src/services/seatService.js`, `src/services/waitlistService.js`, `src/jobs/maintenance.js`, the waitlist table in `schema.sql`, the cancel dialog, "Join waitlist" and offer countdown in the React UI, and tests for every refund boundary, cancelling twice, waitlist order, offers expiring and unpaid holds expiring. `npm test`: 268 passed, 0 failed.
+- **What was wrong (or "nothing"):** Nothing broken, but the labels are confusing: the code comments say "Build 9" for login and "Build 10" for refunds, while `docs/milestones.md` calls them Builds 7 and 8, and the staff page still says check-in "arrives in a later build". I checked the refund rule against the spec by hand: exactly 7 days is 100%, 6 days 23 hours is 50%, exactly 2 days is 50%, 1 day 23 hours is 0%, and the cents are rounded down, so a refund can never be more than what was paid.
+- **Still to do myself:** the debugging exercise write-up. `docs/debugging-exercise.md` is not in the repo yet, so there was nothing to write up.
